@@ -134,6 +134,23 @@ class BridgeTests(unittest.TestCase):
         restored.refresh()
         self.assertEqual(restored.value, 101.5)
 
+    def test_stale_anchor_recovers_with_stop_start_of_same_transaction(self):
+        # Field case 2026-12-15: German "Dez" log dates were unreadable, so the
+        # 27-Nov stop stayed the anchor while the ESP counter kept counting.
+        bridge = self.make_bridge()
+        old_stop = {"kind": "stop", "wh": 9613250, "transaction": "427206323", "order": "2026-11-27T23:25:40"}
+        bridge.restore({"entity_id": "sensor.esp_energy", "raw": 9731.2, "value": 9730.758,
+                        "event": old_stop, "start_wh": 9568030})
+        self.states["sensor.esp_energy"] = state(9731.2, "kWh")
+        rows = [
+            {"LOG_DATE": "14-Dez-2026 17:00:05", "EVENT_DATA": "Transaction ID: 432103142, Meter stop: 9730580 Wh"},
+            {"LOG_DATE": "14-Dez-2026 14:26:04", "EVENT_DATA": "Transaction ID: 432103142, Meter start: 9703000 Wh"},
+            {"LOG_DATE": "27-Nov-2026 23:25:40", "EVENT_DATA": "Transaction ID: 427206323, Meter stop: 9613250 Wh"},
+        ]
+        self.network["METER_EVENT"] = meter.extract_meter_event(rows)
+        self.assertAlmostEqual(bridge.session_energy(), 27.58)
+        self.assertAlmostEqual(bridge.value, 9730.58)
+
     def test_power_only_keeps_portal_energy(self):
         bridge = self.make_bridge()
         bridge.options.pop("energy_entity")

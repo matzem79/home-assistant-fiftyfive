@@ -145,5 +145,52 @@ class SensorTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(sensor.native_value)
 
 
+class LocalisedLogDateTests(unittest.TestCase):
+    # Rows as returned by the German portal on 2026-12-15 (abridged).
+    ROWS = [
+        {"LOG_DATE": "15-Dez-2026 14:32:16", "EVENT_DATA": ""},
+        {"LOG_DATE": "14-Dez-2026 17:00:05", "EVENT_DATA": "Transaction ID: 432103142, Meter stop: 9730580 Wh, Reason: EVDisconnected, Accepted: Y"},
+        {"LOG_DATE": "14-Dez-2026 14:26:04", "EVENT_DATA": "Transaction ID: 432103142, Meter start: 9703000 Wh, Accepted: Y"},
+        {"LOG_DATE": "08-Dez-2026 15:05:10", "EVENT_DATA": "Transaction ID: 430040051, Meter stop: 9703000 Wh, Reason: EVDisconnected, Accepted: Y"},
+        {"LOG_DATE": "27-Nov-2026 23:25:40", "EVENT_DATA": "Transaction ID: 427206323, Meter stop: 9613250 Wh, Reason: Remote, Accepted: Y"},
+        {"LOG_DATE": "27-Nov-2026 19:13:54", "EVENT_DATA": "Transaction ID: 427206323, Meter start: 9568030 Wh, Accepted: Y"},
+        {"LOG_DATE": "26-Okt-2026 12:27:35", "EVENT_DATA": "Transaction ID: 417078797, Meter stop: 9482830 Wh, Reason: EVDisconnected, Accepted: Y"},
+    ]
+
+    def test_german_december_is_latest(self):
+        for rows in (self.ROWS, self.ROWS[::-1]):
+            latest = meter.extract_meter_event(rows)
+            self.assertEqual(latest["kind"], "stop")
+            self.assertEqual(latest["wh"], 9730580)
+            self.assertEqual(latest["order"], "2026-12-14T17:00:05")
+            self.assertEqual(latest["start_wh"], 9703000)
+
+    def test_running_transaction_is_start(self):
+        latest = meter.extract_meter_event(self.ROWS[2:])
+        self.assertEqual(latest["kind"], "start")
+        self.assertNotIn("start_wh", latest)
+
+    def test_stop_without_start_row(self):
+        latest = meter.extract_meter_event(self.ROWS[3:4])
+        self.assertNotIn("start_wh", latest)
+
+    def test_month_names(self):
+        cases = {
+            "01-Jan-2026 00:00:00": "2026-01-01T00:00:00",
+            "02-Mär-2026 10:00:00": "2026-03-02T10:00:00",
+            "02-Mrz-2026 10:00": "2026-03-02T10:00:00",
+            "03-mei-2026 01:02:03": "2026-05-03T01:02:03",
+            "26-Okt-2026 12:27:35": "2026-10-26T12:27:35",
+            "14-déc.-2026 17:00:05": "2026-12-14T17:00:05",
+            "05-juil.-2026 08:00:00": "2026-07-05T08:00:00",
+            "14-Dec-2026 17:00:05": "2026-12-14T17:00:05",
+            "2026-12-14 17:00:05": "2026-12-14T17:00:05",
+        }
+        for value, expected in cases.items():
+            self.assertEqual(meter.parse_log_date(value), expected, value)
+        for value in ("", None, "31-Feb-2026 00:00:00", "14-Foo-2026 17:00:05"):
+            self.assertEqual(meter.parse_log_date(value), "", value)
+
+
 if __name__ == "__main__":
     unittest.main()

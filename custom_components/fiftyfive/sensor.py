@@ -322,6 +322,8 @@ class FiftyfiveSourceBridge:
         self.portal.update(self.network.get("METER_EVENT"), self.network.get("TRANS_ENERGY_DELIVERED_KWH"))
         if self.portal.event and self.portal.event["kind"] == "start":
             self.start_wh = self.portal.event["wh"]
+        elif self.portal.event and isinstance(self.portal.event.get("start_wh"), int):
+            self.start_wh = self.portal.event["start_wh"]
         raw = self.read(CONF_ENERGY_ENTITY, "energy")
         self.local_energy_available = raw is not None
         if self.options.get(CONF_ENERGY_ENTITY):

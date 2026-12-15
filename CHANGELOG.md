@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.4
+
+- Fix the wallbox meter anchor and session energy freezing from December on:
+  the portal writes log dates in the account language (`14-Dez-2026`,
+  `26-Okt-2026`), but only English month abbreviations were parsed. Newer
+  `Meter start`/`Meter stop` rows were ranked below the last readable one,
+  so an old stop stayed the anchor. Log dates are now parsed
+  locale-independently (English, German, Dutch, French); an unreadable date
+  is logged as a warning instead of being ignored silently.
+- After a finished transaction, session energy with an external energy
+  counter now uses the start reading of the same transaction from the log
+  instead of an older locally remembered start.
+- Existing installations correct themselves on the next poll after the
+  update; no reconfiguration is needed.
+
 ## 0.12.3
 
 - Pin the `fiftyfive` library to 0.6.0. Version 1.0.0 (released 2026-11-06)
